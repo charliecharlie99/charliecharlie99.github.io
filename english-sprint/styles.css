@@ -348,3 +348,6 @@ details summary{cursor:pointer; font-weight:800; color:var(--teal); font-size:13
   opacity:0; pointer-events:none; transition:opacity .25s ease; max-width:90vw; text-align:center;
 }
 .toast.show{opacity:1}
+
+.player-thumb{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+.player-yt-link{position:absolute; left:50%; bottom:14px; transform:translateX(-50%); background:#ff0033; color:#fff; white-space:nowrap; box-shadow:0 4px 16px rgba(0,0,0,.35)}

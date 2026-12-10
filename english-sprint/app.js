@@ -196,14 +196,41 @@
       '" stroke-dashoffset="' + (c * (1 - frac)) + '"/></svg>' +
       '<div class="ring-c"><b>' + esc(center) + '</b><span>' + esc(sub) + '</span></div></div>';
   }
-  var OFFLINE = window.SPRINT_OFFLINE || null; // {audioBase, thumbBase} in the personal offline build
+  var AUDIO_CHUNKS = {"1": "audio/audio-01.js", "2": "audio/audio-01.js", "3": "audio/audio-01.js", "4": "audio/audio-01.js", "5": "audio/audio-01.js", "6": "audio/audio-01.js", "7": "audio/audio-01.js", "8": "audio/audio-02.js", "9": "audio/audio-02.js", "10": "audio/audio-02.js", "11": "audio/audio-02.js", "12": "audio/audio-02.js", "13": "audio/audio-02.js", "14": "audio/audio-02.js", "15": "audio/audio-02.js", "16": "audio/audio-03.js", "17": "audio/audio-03.js", "18": "audio/audio-03.js", "19": "audio/audio-03.js", "20": "audio/audio-03.js", "21": "audio/audio-03.js", "22": "audio/audio-03.js", "23": "audio/audio-03.js", "24": "audio/audio-04.js", "25": "audio/audio-04.js", "26": "audio/audio-04.js", "27": "audio/audio-04.js", "28": "audio/audio-04.js", "29": "audio/audio-04.js", "30": "audio/audio-04.js", "31": "audio/audio-05.js", "32": "audio/audio-05.js", "33": "audio/audio-05.js", "34": "audio/audio-05.js", "35": "audio/audio-05.js", "36": "audio/audio-05.js", "37": "audio/audio-05.js", "38": "audio/audio-05.js", "39": "audio/audio-06.js", "40": "audio/audio-06.js", "41": "audio/audio-06.js", "42": "audio/audio-06.js", "43": "audio/audio-06.js", "44": "audio/audio-06.js", "45": "audio/audio-06.js", "46": "audio/audio-07.js", "47": "audio/audio-07.js", "48": "audio/audio-07.js", "49": "audio/audio-07.js", "50": "audio/audio-07.js", "51": "audio/audio-07.js", "52": "audio/audio-07.js", "53": "audio/audio-08.js", "54": "audio/audio-08.js", "55": "audio/audio-08.js", "56": "audio/audio-08.js", "57": "audio/audio-08.js", "58": "audio/audio-08.js", "59": "audio/audio-09.js", "60": "audio/audio-09.js"};
+  var chunkPromises = {};
+  var blobCache = { lesson: 0, urls: [] };
+  function pad2(n) { return String(n).padStart(2, "0"); }
   function thumbUrl(l) {
-    if (OFFLINE && OFFLINE.thumbBase) return OFFLINE.thumbBase + "l" + String(l.n).padStart(2, "0") + ".jpg";
-    return "https://i.ytimg.com/vi/" + l.video.id + "/mqdefault.jpg";
+    return (window.SPRINT_THUMBS && SPRINT_THUMBS[l.n]) || "";
   }
-  function clipUrl(lessonN, idx) {
-    if (!OFFLINE || !OFFLINE.audioBase) return null;
-    return OFFLINE.audioBase + "l" + String(lessonN).padStart(2, "0") + "-s" + String(idx).padStart(2, "0") + ".m4a";
+  function ensureLessonAudio(n) {
+    if (window.SPRINT_AUDIO && SPRINT_AUDIO["l" + pad2(n)]) return Promise.resolve();
+    var path = AUDIO_CHUNKS[n];
+    if (!path) return Promise.reject(new Error("no chunk for lesson " + n));
+    if (!chunkPromises[path]) {
+      chunkPromises[path] = new Promise(function (resolve, reject) {
+        var s = document.createElement("script");
+        s.src = path + "?v=2";
+        s.onload = resolve;
+        s.onerror = function () { delete chunkPromises[path]; reject(new Error("chunk load failed")); };
+        document.head.appendChild(s);
+      });
+    }
+    return chunkPromises[path];
+  }
+  function clipBlobUrl(n, idx) {
+    if (blobCache.lesson !== n) {
+      blobCache.urls.forEach(function (u) { if (u) URL.revokeObjectURL(u); });
+      blobCache = { lesson: n, urls: [] };
+    }
+    if (!blobCache.urls[idx]) {
+      var b64 = SPRINT_AUDIO["l" + pad2(n)][idx];
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      blobCache.urls[idx] = URL.createObjectURL(new Blob([bytes], { type: "audio/mp4" }));
+    }
+    return blobCache.urls[idx];
   }
   function normalizeAnswer(s) {
     return String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
@@ -239,114 +266,17 @@
     onStateChange: null  // UI refresh callback
   };
 
-  function loadYtApi() {
-    if (YT.apiReady || YT.apiLoading) return;
-    YT.apiLoading = true;
-    var prev = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = function () {
-      YT.apiReady = true;
-      YT.apiLoading = false;
-      if (typeof prev === "function") prev();
-      if (YT.pendingLesson) createPlayer(YT.pendingLesson);
-    };
-    var tag = document.createElement("script");
-    tag.src = "https://www.youtube.com/iframe_api";
-    tag.onerror = function () { YT.apiFailed = true; YT.apiLoading = false; showPlayerFallback(); };
-    document.head.appendChild(tag);
-    setTimeout(function () {
-      if (!YT.apiReady && !YT.playerReady) { YT.apiFailed = true; showPlayerFallback(); }
-    }, 9000);
-  }
-
-  function createPlayer(lesson) {
-    YT.pendingLesson = lesson;
-    var holder = document.getElementById("yt-player");
-    if (!holder) return;
-    if (!YT.apiReady) { loadYtApi(); return; }
-    destroyPlayer();
-    holder.innerHTML = "";
-    var div = document.createElement("div");
-    div.id = "yt-player-inner";
-    holder.appendChild(div);
-    try {
-      YT.player = new window.YT.Player("yt-player-inner", {
-        videoId: lesson.video.id,
-        playerVars: {
-          start: Math.floor(lesson.segment.start),
-          rel: 0,
-          playsinline: 1,
-          modestbranding: 1
-        },
-        events: {
-          onReady: function () {
-            YT.playerReady = true;
-            try { YT.player.setPlaybackRate(YT.speed); } catch (e) {}
-            hidePlayerFallback();
-            if (YT.onStateChange) YT.onStateChange();
-          },
-          onStateChange: function (ev) {
-            if (ev.data === window.YT.PlayerState.ENDED) stopSentence(true);
-            if (YT.onStateChange) YT.onStateChange();
-          },
-          onError: function () { YT.apiFailed = true; showPlayerFallback(); }
-        }
-      });
-    } catch (e) {
-      YT.apiFailed = true;
-      showPlayerFallback();
-    }
-  }
-
   function destroyPlayer() {
-    stopPolling();
-    YT.current = null;
-    YT.queue = null;
-    YT.playerReady = false;
-    if (YT.player && YT.player.destroy) {
-      try { YT.player.destroy(); } catch (e) {}
-    }
-    YT.player = null;
+    stopSentence(true);
+    blobCache.urls.forEach(function (u) { if (u) URL.revokeObjectURL(u); });
+    blobCache = { lesson: 0, urls: [] };
   }
 
-  function showPlayerFallback() {
-    var fb = document.getElementById("yt-fallback");
-    if (fb) fb.style.display = "flex";
-    var holder = document.getElementById("yt-player");
-    if (holder) holder.style.display = "none";
-  }
-  function hidePlayerFallback() {
-    var fb = document.getElementById("yt-fallback");
-    if (fb) fb.style.display = "none";
-    var holder = document.getElementById("yt-player");
-    if (holder) holder.style.display = "";
-  }
-
-  function startPolling() {
-    stopPolling();
-    YT.pollTimer = setInterval(function () {
-      if (!YT.playerReady || !YT.current || !YT.player) return;
-      var t;
-      try { t = YT.player.getCurrentTime(); } catch (e) { return; }
-      if (t >= YT.current.end - 0.05) {
-        if (YT.loop) {
-          try { YT.player.seekTo(YT.current.start, true); } catch (e) {}
-        } else if (YT.queue && YT.queue.length) {
-          playNextInQueue();
-        } else {
-          stopSentence(false);
-        }
-      }
-    }, 120);
-  }
-  function stopPolling() {
-    if (YT.pollTimer) { clearInterval(YT.pollTimer); YT.pollTimer = null; }
-  }
-
-  /* Local-clip engine (personal offline build only) */
+  /* Local-clip engine: base64 chunks lazy-loaded per lesson, decoded to Blob URLs */
   var localAudio = null;
   function playLocalClip(lesson, idx) {
-    var url = clipUrl(lesson.n, idx);
-    if (!url) return false;
+    var url;
+    try { url = clipBlobUrl(lesson.n, idx); } catch (e) { return false; }
     if (YT.current && YT.current.lesson === lesson.n && YT.current.idx === idx && !YT.queue) {
       stopSentence(false);
       return true;
@@ -375,58 +305,28 @@
   function playSentence(lesson, idx) {
     var s = lesson.sentences[idx];
     if (!s) return;
-    if (OFFLINE && clipUrl(lesson.n, idx)) {
-      YT.queue = null;
-      playLocalClip(lesson, idx);
-      return;
-    }
     if (YT.current && YT.current.lesson === lesson.n && YT.current.idx === idx && !YT.queue) {
       stopSentence(false);
       return;
     }
     YT.queue = null;
-    playSentenceInternal(lesson, idx);
-  }
-  function playSentenceInternal(lesson, idx) {
-    var s = lesson.sentences[idx];
-    if (!YT.playerReady || !YT.player) {
-      toast("播放器还在加载，稍等一下再点");
-      loadYtApi();
-      if (YT.apiReady) createPlayer(lesson);
-      return;
-    }
-    YT.current = { lesson: lesson.n, idx: idx, start: s.start, end: s.end };
-    try {
-      YT.player.seekTo(s.start, true);
-      YT.player.setPlaybackRate(YT.speed);
-      YT.player.playVideo();
-    } catch (e) { showPlayerFallback(); return; }
-    startPolling();
-    highlightSentence(idx);
-    if (YT.onStateChange) YT.onStateChange();
-  }
-  function playNextInQueue() {
-    if (!YT.queue || !YT.queue.length) { stopSentence(false); return; }
-    var idx = YT.queue.shift();
-    var lesson = lessonByN(YT.current ? YT.current.lesson : sprintDay());
-    playSentenceInternal(lesson, idx);
+    ensureLessonAudio(lesson.n).then(function () {
+      playLocalClip(lesson, idx);
+    }).catch(function () { toast("音频加载失败，检查网络后重试"); });
   }
   function playSequence(lesson) {
     if (YT.queue) { stopSentence(false); return; }
-    YT.queue = lesson.sentences.map(function (_, i) { return i; });
-    var first = YT.queue.shift();
-    if (OFFLINE && clipUrl(lesson.n, first)) playLocalClip(lesson, first);
-    else playSentenceInternal(lesson, first);
-    if (YT.onStateChange) YT.onStateChange();
+    ensureLessonAudio(lesson.n).then(function () {
+      YT.queue = lesson.sentences.map(function (_, i) { return i; });
+      var first = YT.queue.shift();
+      playLocalClip(lesson, first);
+      if (YT.onStateChange) YT.onStateChange();
+    }).catch(function () { toast("音频加载失败，检查网络后重试"); });
   }
   function stopSentence(ended) {
-    stopPolling();
     YT.current = null;
     YT.queue = null;
     if (localAudio) { try { localAudio.pause(); } catch (e) {} }
-    if (YT.playerReady && YT.player && !ended) {
-      try { YT.player.pauseVideo(); } catch (e) {}
-    }
     highlightSentence(-1);
     if (YT.onStateChange) YT.onStateChange();
   }
@@ -727,11 +627,9 @@
     app.innerHTML =
       '<div class="player-sticky"><div class="player-box">' +
         '<div class="player-frame" id="player-frame">' +
-          '<div id="yt-player" style="position:absolute;inset:0"></div>' +
-          '<div class="player-fallback" id="yt-fallback" style="display:none">' +
-            "<p>视频播放器暂时加载不出来（可能需要联网，或浏览器拦截了嵌入）。逐句练习不受影响，也可以直接在 YouTube 看原视频。</p>" +
-            '<a class="btn" href="' + esc(lesson.video.url) + '" target="_blank" rel="noreferrer">▶ 在 YouTube 打开原视频</a>' +
-          "</div></div>" +
+          '<img class="player-thumb" src="' + thumbUrl(lesson) + '" alt="' + esc(lesson.title) + ' 视频封面">' +
+          '<a class="btn player-yt-link" href="' + esc(lesson.video.url) + '" target="_blank" rel="noreferrer">▶ 在 YouTube 打开原视频</a>' +
+          "</div>" +
         '<div class="player-bar"><button type="button" class="btn primary small" id="play-segment">▶ 播放精学片段</button>' +
           '<span class="seg-label">' + esc(lesson.segment.label) + " · " + esc(lesson.video.creator) + "</span>" +
           '<button type="button" class="icon-btn" id="collapse-video" aria-label="收起或展开视频" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>' +
@@ -752,7 +650,7 @@
           "<br>本课练习基于该视频的公开字幕片段，仅供个人学习；视频与原稿版权归创作者所有。</div>" +
       "</header>" +
 
-      '<section class="card" aria-label="原声控制"><div class="audio-controls"><span class="lbl">🔊 原声' + (OFFLINE ? "（离线片段）" : "（视频原声）") + "</span>" +
+      '<section class="card" aria-label="原声控制"><div class="audio-controls"><span class="lbl">🔊 原声</span>'  +
         '<div class="seg" role="group" aria-label="播放速度">' +
           '<button type="button" data-speed="0.75" aria-pressed="' + (YT.speed === 0.75) + '" class="' + (YT.speed === 0.75 ? "on" : "") + '">0.75x</button>' +
           '<button type="button" data-speed="1" aria-pressed="' + (YT.speed === 1) + '" class="' + (YT.speed === 1 ? "on" : "") + '">1x</button></div>' +
@@ -761,7 +659,7 @@
       "</div></section>" +
 
       '<section class="card" aria-label="精学片段">' +
-        stepHeadHtml(lesson, "input", "① 精学片段", "先看上面的视频，再逐句点播放听原声。中文先自己猜，再打开对照。") +
+        stepHeadHtml(lesson, "input", "① 精学片段", "逐句点播放听原声跟读。想看画面点上方按钮去 YouTube 看原视频。中文先自己猜，再打开对照。") +
         '<div class="row wrap" style="margin-bottom:8px"><button type="button" class="toggle-btn" id="toggle-zh" aria-pressed="false">👁 显示中文</button></div>' +
         '<ol class="sent-list">' + sentRows + "</ol></section>" +
 
@@ -806,24 +704,11 @@
 
     /* --- wiring --- */
     YT.onStateChange = function () { refreshPlayButtons(lesson); };
-    createPlayer(lesson);
-    if (OFFLINE) hidePlayerFallback();
+    ensureLessonAudio(lesson.n).catch(function () {});
 
     document.getElementById("play-segment").addEventListener("click", function () {
-      if (YT.playerReady && YT.player) {
-        stopSentence(true);
-        try {
-          YT.player.seekTo(lesson.segment.start, true);
-          YT.player.setPlaybackRate(YT.speed);
-          YT.player.playVideo();
-          YT.current = { lesson: n, idx: -1, start: lesson.segment.start, end: lesson.segment.end };
-          startPolling();
-        } catch (e) { showPlayerFallback(); }
-      } else {
-        loadYtApi();
-        if (YT.apiReady) createPlayer(lesson);
-        toast("播放器加载中，好了再点一次");
-      }
+      playSequence(lesson);
+      this.textContent = YT.queue ? "⏸ 停止播放" : "▶ 播放精学片段";
     });
     document.getElementById("collapse-video").addEventListener("click", function () {
       lessonUi.collapsed = !lessonUi.collapsed;
@@ -833,7 +718,6 @@
     app.querySelectorAll("[data-speed]").forEach(function (b) {
       b.addEventListener("click", function () {
         YT.speed = parseFloat(b.getAttribute("data-speed"));
-        if (YT.playerReady && YT.player) { try { YT.player.setPlaybackRate(YT.speed); } catch (e) {} }
         if (localAudio) localAudio.playbackRate = YT.speed;
         app.querySelectorAll("[data-speed]").forEach(function (x) {
           var on = parseFloat(x.getAttribute("data-speed")) === YT.speed;
