@@ -196,7 +196,7 @@
       '" stroke-dashoffset="' + (c * (1 - frac)) + '"/></svg>' +
       '<div class="ring-c"><b>' + esc(center) + '</b><span>' + esc(sub) + '</span></div></div>';
   }
-  var AUDIO_CHUNKS = {"1": "audio/audio-01.js", "2": "audio/audio-01.js", "3": "audio/audio-01.js", "4": "audio/audio-02.js", "5": "audio/audio-02.js", "6": "audio/audio-02.js", "7": "audio/audio-03.js", "8": "audio/audio-03.js", "9": "audio/audio-03.js", "10": "audio/audio-04.js", "11": "audio/audio-04.js", "12": "audio/audio-04.js", "13": "audio/audio-05.js", "14": "audio/audio-05.js", "15": "audio/audio-06.js", "16": "audio/audio-06.js", "17": "audio/audio-06.js", "18": "audio/audio-07.js", "19": "audio/audio-07.js", "20": "audio/audio-07.js", "21": "audio/audio-08.js", "22": "audio/audio-08.js", "23": "audio/audio-08.js", "24": "audio/audio-09.js", "25": "audio/audio-09.js", "26": "audio/audio-10.js", "27": "audio/audio-10.js", "28": "audio/audio-10.js", "29": "audio/audio-11.js", "30": "audio/audio-11.js", "31": "audio/audio-11.js", "32": "audio/audio-12.js", "33": "audio/audio-12.js", "34": "audio/audio-12.js", "35": "audio/audio-13.js", "36": "audio/audio-13.js", "37": "audio/audio-13.js", "38": "audio/audio-14.js", "39": "audio/audio-14.js", "40": "audio/audio-14.js", "41": "audio/audio-15.js", "42": "audio/audio-15.js", "43": "audio/audio-15.js", "44": "audio/audio-16.js", "45": "audio/audio-16.js", "46": "audio/audio-16.js", "47": "audio/audio-17.js", "48": "audio/audio-17.js", "49": "audio/audio-18.js", "50": "audio/audio-18.js", "51": "audio/audio-18.js", "52": "audio/audio-19.js", "53": "audio/audio-19.js", "54": "audio/audio-20.js", "55": "audio/audio-20.js", "56": "audio/audio-20.js", "57": "audio/audio-21.js", "58": "audio/audio-21.js", "59": "audio/audio-22.js", "60": "audio/audio-22.js"};
+  var AUDIO_CHUNKS = {"1": "audio/audio-01.js", "2": "audio/audio-01.js", "3": "audio/audio-02.js", "4": "audio/audio-02.js", "5": "audio/audio-03.js", "6": "audio/audio-03.js", "7": "audio/audio-03.js", "8": "audio/audio-04.js", "9": "audio/audio-04.js", "10": "audio/audio-04.js", "11": "audio/audio-05.js", "12": "audio/audio-05.js", "13": "audio/audio-06.js", "14": "audio/audio-06.js", "15": "audio/audio-07.js", "16": "audio/audio-07.js", "17": "audio/audio-07.js", "18": "audio/audio-08.js", "19": "audio/audio-08.js", "20": "audio/audio-09.js", "21": "audio/audio-09.js", "22": "audio/audio-10.js", "23": "audio/audio-10.js", "24": "audio/audio-11.js", "25": "audio/audio-11.js", "26": "audio/audio-12.js", "27": "audio/audio-12.js", "28": "audio/audio-13.js", "29": "audio/audio-13.js", "30": "audio/audio-14.js", "31": "audio/audio-14.js", "32": "audio/audio-15.js", "33": "audio/audio-15.js", "34": "audio/audio-16.js", "35": "audio/audio-16.js", "36": "audio/audio-16.js", "37": "audio/audio-17.js", "38": "audio/audio-17.js", "39": "audio/audio-17.js", "40": "audio/audio-18.js", "41": "audio/audio-18.js", "42": "audio/audio-19.js", "43": "audio/audio-19.js", "44": "audio/audio-20.js", "45": "audio/audio-20.js", "46": "audio/audio-21.js", "47": "audio/audio-21.js", "48": "audio/audio-22.js", "49": "audio/audio-22.js", "50": "audio/audio-23.js", "51": "audio/audio-23.js", "52": "audio/audio-24.js", "53": "audio/audio-24.js", "54": "audio/audio-25.js", "55": "audio/audio-25.js", "56": "audio/audio-26.js", "57": "audio/audio-26.js", "58": "audio/audio-27.js", "59": "audio/audio-28.js", "60": "audio/audio-28.js"};
   var chunkPromises = {};
   var blobCache = { lesson: 0, urls: [] };
   function pad2(n) { return String(n).padStart(2, "0"); }
@@ -209,7 +209,7 @@
     if (!thumbsPromise) {
       thumbsPromise = new Promise(function (resolve) {
         var s = document.createElement("script");
-        s.src = "thumbs.js?v=4";
+        s.src = "thumbs.js?v=5";
         s.onload = function () { route(); resolve(); };
         s.onerror = function () { thumbsPromise = null; resolve(); };
         document.head.appendChild(s);
@@ -224,7 +224,7 @@
     if (!chunkPromises[path]) {
       chunkPromises[path] = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = path + "?v=4";
+        s.src = path + "?v=5";
         s.onload = resolve;
         s.onerror = function () { delete chunkPromises[path]; reject(new Error("chunk load failed")); };
         document.head.appendChild(s);
@@ -242,7 +242,7 @@
       var bin = atob(b64);
       var bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      blobCache.urls[idx] = URL.createObjectURL(new Blob([bytes], { type: "audio/mp4" }));
+      blobCache.urls[idx] = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
     }
     return blobCache.urls[idx];
   }
@@ -288,6 +288,16 @@
 
   /* Local-clip engine: base64 chunks lazy-loaded per lesson, decoded to Blob URLs */
   var localAudio = null;
+  var audioUnlocked = false;
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    try {
+      if (!localAudio) localAudio = new Audio();
+      localAudio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+      var p = localAudio.play();
+      if (p && p.then) p.then(function () { audioUnlocked = true; }).catch(function () {});
+    } catch (e) {}
+  }
   function playLocalClip(lesson, idx) {
     var url;
     try { url = clipBlobUrl(lesson.n, idx); } catch (e) { return false; }
@@ -310,7 +320,7 @@
       }
     };
     var p = localAudio.play();
-    if (p && p.catch) p.catch(function () { stopSentence(true); });
+    if (p && p.catch) p.catch(function () { stopSentence(true); toast("没播出来：关掉手机静音开关，或用 Safari 打开再试"); });
     highlightSentence(idx);
     if (YT.onStateChange) YT.onStateChange();
     return true;
@@ -324,12 +334,15 @@
       return;
     }
     YT.queue = null;
+    unlockAudio();
+    if (window.SPRINT_AUDIO && SPRINT_AUDIO["l" + pad2(lesson.n)]) { playLocalClip(lesson, idx); return; }
     ensureLessonAudio(lesson.n).then(function () {
       playLocalClip(lesson, idx);
     }).catch(function () { toast("音频加载失败，检查网络后重试"); });
   }
   function playSequence(lesson) {
     if (YT.queue) { stopSentence(false); return; }
+    unlockAudio();
     ensureLessonAudio(lesson.n).then(function () {
       YT.queue = lesson.sentences.map(function (_, i) { return i; });
       var first = YT.queue.shift();
@@ -1188,7 +1201,7 @@
     (function loadData() {
       tries++;
       var s = document.createElement("script");
-      s.src = "data.js?v=4&r=" + tries;
+      s.src = "data.js?v=5&r=" + tries;
       s.onload = function () {
         if (window.SPRINT_DATA && SPRINT_DATA.lessons && SPRINT_DATA.lessons.length) {
           DATA = SPRINT_DATA; LESSONS = DATA.lessons; TOTAL = LESSONS.length;
