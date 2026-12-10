@@ -203,6 +203,20 @@
   function thumbUrl(l) {
     return (window.SPRINT_THUMBS && SPRINT_THUMBS[l.n]) || "";
   }
+  var thumbsPromise = null;
+  function ensureThumbs() {
+    if (window.SPRINT_THUMBS) return Promise.resolve();
+    if (!thumbsPromise) {
+      thumbsPromise = new Promise(function (resolve) {
+        var s = document.createElement("script");
+        s.src = "thumbs.js?v=4";
+        s.onload = function () { route(); resolve(); };
+        s.onerror = function () { thumbsPromise = null; resolve(); };
+        document.head.appendChild(s);
+      });
+    }
+    return thumbsPromise;
+  }
   function ensureLessonAudio(n) {
     if (window.SPRINT_AUDIO && SPRINT_AUDIO["l" + pad2(n)]) return Promise.resolve();
     var path = AUDIO_CHUNKS[n];
@@ -210,7 +224,7 @@
     if (!chunkPromises[path]) {
       chunkPromises[path] = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = path + "?v=3";
+        s.src = path + "?v=4";
         s.onload = resolve;
         s.onerror = function () { delete chunkPromises[path]; reject(new Error("chunk load failed")); };
         document.head.appendChild(s);
@@ -1144,6 +1158,7 @@
     });
   }
   function route() {
+    ensureThumbs();
     var hash = location.hash || "#/";
     var m = hash.match(/^#\/lesson\/(\d+)/);
     renderTopbar();
@@ -1168,5 +1183,28 @@
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
-  route();
+  if (!LESSONS.length) {
+    var tries = 0;
+    (function loadData() {
+      tries++;
+      var s = document.createElement("script");
+      s.src = "data.js?v=4&r=" + tries;
+      s.onload = function () {
+        if (window.SPRINT_DATA && SPRINT_DATA.lessons && SPRINT_DATA.lessons.length) {
+          DATA = SPRINT_DATA; LESSONS = DATA.lessons; TOTAL = LESSONS.length;
+          route();
+        } else if (tries < 3) { loadData(); } else { showLoadFail(); }
+      };
+      s.onerror = function () { if (tries < 3) { setTimeout(loadData, 800); } else { showLoadFail(); } };
+      document.head.appendChild(s);
+    })();
+    function showLoadFail() {
+      var main = document.querySelector("main") || document.body;
+      main.innerHTML = '<div style="padding:48px 24px;text-align:center"><p style="font-size:17px;line-height:1.7">课程数据没加载出来，多半是网络慢。<br>点下面按钮重试，或换个浏览器打开。</p><button onclick="location.reload()" style="margin-top:16px;padding:12px 28px;border:none;border-radius:999px;background:#e8502f;color:#fff;font-size:16px">重新加载</button></div>';
+    }
+    var main0 = document.querySelector("main");
+    if (main0) main0.innerHTML = '<div style="padding:48px 24px;text-align:center;font-size:16px">正在加载课程…</div>';
+  } else {
+    route();
+  }
 })();
